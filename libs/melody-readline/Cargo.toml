@@ -1,0 +1,14 @@
+[package]
+name = "melody-readline"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+abyss = { workspace = true }
+log = { workspace = true }
+rustyline = { version = "19.0.0" }
+tokio = { workspace = true, optional = true, features = ["sync"] }
+
+[features]
+default = []
+tokio = ["dep:tokio"]

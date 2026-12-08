@@ -1,7 +1,7 @@
 extern crate chrono;
 extern crate flate2;
 extern crate fs_err;
-extern crate log;
+pub extern crate log;
 
 use abyss::logging::{OutputMut, OutputWrite};
 use abyss::externs::bytemuck::TransparentWrapper;

@@ -27,6 +27,7 @@ melody-logger = { workspace = true }
 melody-parsers = { workspace = true }
 melody-random = { workspace = true }
 melody-ratelimiter = { workspace = true }
+melody-readline = { workspace = true, features = ["tokio"] }
 poise = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
@@ -37,7 +38,6 @@ singlefile = { workspace = true, features = ["shared-async"] }
 singlefile-formats = { workspace = true, features = ["cbor-serde", "json-serde", "toml-serde"] }
 songbird = { version = "0.6" }
 symphonia = { version = "0.5.5", features = ["aac", "alac", "mp3", "isomp4"] }
-term-stratum = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 tracing = { workspace = true, features = ["log-always"] }
@@ -59,8 +59,8 @@ members = [
   "libs/melody-parsers",
   "libs/melody-random",
   "libs/melody-ratelimiter",
+  "libs/melody-readline",
   "libs/melody-timer",
-  "libs/term-stratum",
 ]
 
 [workspace.dependencies]
@@ -101,14 +101,14 @@ melody-logger = { path = "./libs/melody-logger" }
 melody-parsers = { path = "./libs/melody-parsers" }
 melody-random = { path = "./libs/melody-random" }
 melody-ratelimiter = { path = "./libs/melody-ratelimiter" }
+melody-readline = { path = "./libs/melody-readline" }
 melody-timer = { path = "./libs/melody-timer" }
-term-stratum = { path = "./libs/term-stratum" }
 
 # git dependencies
 [workspace.dependencies.abyss]
 git = "https://github.com/ScottyThePilot/abyss"
-rev = "69ee183577508cffbc8cc9b400319fa0ff145619"
-features = ["chrono", "git", "log", "serde"]
+rev = "689dcf9a2d52f10b55e7efaac659b17333f2002b"
+features = ["chrono", "git", "log", "serde", "tokio"]
 
 # poise & serenity
 [workspace.dependencies.poise]

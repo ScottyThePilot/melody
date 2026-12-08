@@ -3,8 +3,11 @@ use crate::data::Core;
 
 use futures::future::BoxFuture;
 use log::Level;
+use melody_readline::LineHandlerInput;
+use melody_readline::rustyline::error::ReadlineError;
 use melody_commander::{Command, Commands, Parsed, resolve_args};
 use serenity::model::id::GuildId;
+use tokio::sync::mpsc::UnboundedReceiver as AsyncUnboundedReceiver;
 
 macro_rules! command_function {
   ($function:ident(..)) => (
@@ -180,6 +183,24 @@ impl InputAgent {
       allowed_plugins: None,
       output: InputAgentOutput::new()
     }
+  }
+
+  pub async fn handle_all(mut self, mut editor_receiver: AsyncUnboundedReceiver<LineHandlerInput>) {
+    while let Some(editor_result) = editor_receiver.recv().await {
+      match editor_result {
+        Ok(editor_line) => {
+          if let Err(err) = self.line(editor_line).await {
+            self.output_mut().error(err.to_string());
+          };
+        },
+        Err(ReadlineError::Eof | ReadlineError::Interrupted) => {
+          self.core.trigger_shutdown().await;
+        },
+        Err(editor_error) => {
+          panic!("error while reading from stdin: {editor_error}");
+        }
+      }
+    };
   }
 
   async fn get_allowed_plugins(&mut self) -> &HashSet<String> {

@@ -1,4 +1,6 @@
 use abyss::logging::{LevelsConfig, OutputExt, OutputMapError, FormatterCallback, Rich};
+use melody_readline::{OutputExternalPrinter, DefaultEditorPrompter};
+use melody_readline::rustyline::error::ReadlineError;
 use chrono::Local;
 use colored::{Color, Colorize};
 use melody_logger::{FileRecyclable, FileRecyclableOptions};
@@ -7,7 +9,6 @@ use log::{LevelFilter, SetLoggerError};
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
-use std::sync::mpsc::{Sender, SendError};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -15,10 +16,10 @@ use std::time::Duration;
 
 #[derive(Debug, Error)]
 pub enum LogError {
-  #[error("failed to send log record: {0}")]
-  SenderError(#[from] SendError<String>),
   #[error("io error: {0}")]
   IoError(#[from] io::Error),
+  #[error("readline error: {0}")]
+  ReadlineError(#[from] ReadlineError),
   #[error(transparent)]
   SetLoggerError(#[from] SetLoggerError)
 }
@@ -34,7 +35,7 @@ const LEVELS_CONFIG_COLORS: LevelsConfig<Color> = LevelsConfig {
   trace: Color::BrightBlack
 };
 
-pub fn setup(sender: Sender<String>) -> Result<(), LogError> {
+pub fn setup<L>(editor_prompter: &mut DefaultEditorPrompter<L>) -> Result<(), LogError> {
   log::set_max_level(LevelFilter::Trace);
 
   fs_err::create_dir_all("./data/logs/")?;
@@ -46,6 +47,8 @@ pub fn setup(sender: Sender<String>) -> Result<(), LogError> {
     created_age_limit: LOG_FILE_CREATED_AGE_LIMIT,
     size_limit: LOG_FILE_SIZE_LIMIT
   });
+
+  let external_printer = OutputExternalPrinter::new(editor_prompter.create_external_printer()?);
 
   let me = env!("CARGO_PKG_NAME").replace('-', "_");
 
@@ -72,7 +75,7 @@ pub fn setup(sender: Sender<String>) -> Result<(), LogError> {
         .with_format(move |callback, message, record| {
           colorize(callback, LEVELS_CONFIG_COLORS[record.level()], *message)
         })
-        .with_child(OutputMapError::new(sender, LogError::SenderError))
+        .with_child(OutputMapError::new(Mutex::new(external_printer), LogError::ReadlineError))
     })
     .with_child(OutputMapError::new(Mutex::new(file_recyclable), LogError::IoError))
     .apply()?;

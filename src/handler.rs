@@ -7,10 +7,10 @@ pub use self::input::InputAgent;
 
 use melody_flag::Flag;
 use melody_framework::handler::{MelodyHandler, MelodyHandlerFull};
+use melody_readline::LineHandlerInput;
 use reqwest::Client as HttpClient;
 use serenity::cache::Cache;
 use serenity::client::Client;
-use serenity::gateway::ShardManager;
 use serenity::model::channel::{Reaction, ReactionType, Message};
 use serenity::model::gateway::Ready;
 use serenity::model::guild::{Guild, UnavailableGuild};
@@ -18,8 +18,7 @@ use serenity::model::guild::Member;
 use serenity::model::id::{GuildId, UserId, RoleId};
 use songbird::{SerenityInit, Config as SongbirdConfig};
 use singlefile::container::shared_async::InstantiateSharedAsync;
-use term_stratum::StratumEvent;
-use tokio::sync::mpsc::UnboundedReceiver as MpscReceiver;
+use tokio::sync::mpsc::UnboundedReceiver as AsyncUnboundedReceiver;
 use tokio::time::MissedTickBehavior;
 
 use std::sync::Arc;
@@ -35,7 +34,7 @@ pub type MelodyHandlerContext<'a> = melody_framework::MelodyHandlerContext<'a, S
 
 
 /// Performs a clean launch of the bot
-pub async fn launch(event_receiver: MpscReceiver<StratumEvent>) -> MelodyResult {
+pub async fn launch(editor_receiver: AsyncUnboundedReceiver<LineHandlerInput>) -> MelodyResult {
   let config = Config::instantiate(()).await?;
   let persist = Persist::instantiate(()).await?;
   let persist_guilds = PersistGuilds::instantiate_all_wrapped().await?;
@@ -66,14 +65,12 @@ pub async fn launch(event_receiver: MpscReceiver<StratumEvent>) -> MelodyResult 
     .insert::<ShardManagerKey>(client.shard_manager.clone());
 
   let core = Core::new(&client, state);
-  let events_task = tokio::spawn(events_task(
-    core.clone(), client.shard_manager.clone(), event_receiver
-  ));
+  let editor_task = tokio::spawn(InputAgent::new(core.clone()).handle_all(editor_receiver));
 
   client.start().await.context("failed to start client")?;
 
   core.abort().await;
-  events_task.abort();
+  editor_task.abort();
   client.data.write().await.clear();
 
   Ok(())
@@ -286,27 +283,6 @@ async fn add_join_roles(core: &Core, member: &mut Member) -> MelodyResult {
   };
 
   Ok(())
-}
-
-async fn events_task(
-  core: Core,
-  shard_manager: Arc<ShardManager>,
-  mut event_receiver: MpscReceiver<StratumEvent>
-) {
-  let mut input_agent = InputAgent::new(core);
-  while let Some(event) = event_receiver.recv().await {
-    match event {
-      StratumEvent::Input(line) => {
-        let result = input_agent.line(line).await;
-        if let Err(err) = result {
-          input_agent.output_mut().error(err.to_string());
-        };
-      },
-      StratumEvent::Terminate => {
-        shard_manager.shutdown_all().await;
-      }
-    };
-  };
 }
 
 async fn cycle_activity_task(core: Core) {

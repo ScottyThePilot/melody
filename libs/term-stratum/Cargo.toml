@@ -1,7 +1,0 @@
-[package]
-name = "term-stratum"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-linefeed = { version = "0.6.0" }
