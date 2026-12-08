@@ -159,12 +159,14 @@ async fn join_and_deafen(
 ) -> Result<Arc<Mutex<Call>>, JoinError> {
   match songbird.join(guild_id, channel_id).await {
     Ok(call) => {
-      let mut call_handle = call.lock().await;
-      if !call_handle.is_deaf() {
-        call_handle.deafen(true).await?;
-      };
+      call.operate_mut(async |call_handle| -> Result<(), JoinError> {
+        if !call_handle.is_deaf() {
+          call_handle.deafen(true).await?;
+        };
 
-      std::mem::drop(call_handle);
+        Ok(())
+      }).await?;
+
       Ok(call)
     },
     Err(error) => {
