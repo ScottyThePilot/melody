@@ -112,7 +112,7 @@ features = ["chrono", "git", "log", "serde", "tokio"]
 
 # poise & serenity
 [workspace.dependencies.poise]
-version = "0.6.2"
+version = "0.7.1"
 
 [workspace.dependencies.serenity]
 default-features = false

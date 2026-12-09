@@ -12,6 +12,7 @@ use serenity::model::Permissions;
 use serenity::model::colour::Color;
 
 use std::any::Any;
+use std::borrow::Cow;
 use std::fmt;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -318,7 +319,7 @@ pub fn find_command<'a, S, E>(commands: &'a [MelodyCommand<S, E>], locale: &str,
     .try_fold((commands, None), |(commands, _), command_name| {
       commands.iter()
         .find(|command| {
-          command.name_localizations.get(locale)
+          get(&command.name_localizations, locale)
             .unwrap_or(&command.name)
             .eq_ignore_ascii_case(command_name)
         })
@@ -374,16 +375,16 @@ pub fn build_command_list_help_embed<S, E>(
   let mut commands = commands.iter()
     .filter(|command| permissions.contains(command.required_permissions | command.default_member_permissions))
     .filter(|command| command.category.as_deref().map_or(true, |category| categories.contains(category)))
-    .map(|command| (command.name_localizations.get(locale).unwrap_or(&command.name), command))
-    .collect::<Vec<(&String, &MelodyCommand<S, E>)>>();
-  commands.sort_by(|a, b| String::cmp(a.0, b.0));
+    .map(|command| (get(&command.name_localizations, locale).unwrap_or(&command.name), command))
+    .collect::<Vec<(&Cow<str>, &MelodyCommand<S, E>)>>();
+  commands.sort_by(|a, b| str::cmp(a.0, b.0));
 
   let body = commands.into_iter()
     .map(|(name, command)| {
-      let name = name.as_str();
-      let description = command.description_localizations.get(locale)
+      let name = name.as_ref();
+      let description = get(&command.description_localizations, locale)
         .or_else(|| command.description.as_ref())
-        .map(String::as_str);
+        .map(Cow::as_ref);
       Commandify { name, description }
     })
     .join("\n");
@@ -403,10 +404,10 @@ pub fn build_command_help_embed<S, E>(
 ) -> Option<CreateEmbed> {
   let command_state = command.custom_data.downcast_ref::<CommandMetaData>()?;
 
-  let name = command.name_localizations.get(locale).unwrap_or(&command.name);
-  let description = command.description_localizations.get(locale)
+  let name = get(&command.name_localizations, locale).unwrap_or(&command.name);
+  let description = get(&command.description_localizations, locale)
     .or_else(|| command.description.as_ref())
-    .map_or(text.none, String::as_str);
+    .map_or(text.none, Cow::as_ref);
   let info = command_state.info_localizations.as_ref()
     .and_then(|info| info.get(locale));
   let usage = command_state.usage_localizations.get(locale)
@@ -495,4 +496,8 @@ fn capitalize(s: impl AsRef<str>) -> String {
 
 fn to_words(s: impl AsRef<str>) -> String {
   s.as_ref().split(&['-', '_']).map(capitalize).join(" ")
+}
+
+fn get<'a, T: Clone>(list: &'a Cow<[(Cow<str>, T)]>, name: &str) -> Option<&'a T> {
+  list.as_ref().iter().find(|(k, _)| k.as_ref() == name).map(|(_, v)| v)
 }

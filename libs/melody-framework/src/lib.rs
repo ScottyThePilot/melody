@@ -52,6 +52,7 @@ use serenity::framework::Framework;
 use thiserror::Error;
 use tokio::sync::RwLock;
 
+use std::error::Error;
 use std::fmt;
 use std::collections::HashSet;
 use std::ops::Deref;
@@ -109,7 +110,7 @@ pub struct MelodyFrameworkOptions<S, E> {
 impl<S, E> MelodyFrameworkOptions<S, E>
 where
   S: Send + Sync + 'static,
-  E: Send + Sync + fmt::Debug + fmt::Display + 'static,
+  E: Send + Sync + Error + 'static,
 {
   pub fn new(state: Arc<S>, handler: Arc<dyn MelodyHandlerFull<S, E>>) -> Self {
     let allowed_mentions = CreateAllowedMentions::default()
@@ -345,7 +346,7 @@ pub struct MelodyFramework<S, E> {
 impl<S, E> MelodyFramework<S, E>
 where S: Send + Sync, E: Send + Sync {
   pub fn new(options: MelodyFrameworkOptions<S, E>) -> Self
-  where S: 'static, E: fmt::Debug + fmt::Display + 'static {
+  where S: 'static, E: Error + 'static {
     MelodyFramework { inner: Arc::new(RwLock::new(options.build_inner())) }
   }
 
@@ -468,7 +469,7 @@ where S: Send + Sync, E: Send + Sync {
 }
 
 fn on_error<S, E>(framework_error: PoiseFrameworkError<'_, MelodyFrameworkData<S, E>, E>) -> BoxFuture<'_, ()>
-where S: Send + Sync, E: Send + Sync + fmt::Debug + fmt::Display {
+where S: Send + Sync, E: Send + Sync + Error + 'static {
   Box::pin(async move {
     match on_error_full(framework_error).await {
       Ok(Some((ctx, framework_error))) => {
@@ -485,7 +486,7 @@ where S: Send + Sync, E: Send + Sync + fmt::Debug + fmt::Display {
 async fn on_error_full<S, E>(
   framework_error: PoiseFrameworkError<'_, MelodyFrameworkData<S, E>, E>
 ) -> Result<Option<(MelodyContext<'_, S, E>, MelodyFrameworkError<E>)>, SerenityError>
-where S: Send + Sync, E: Send + Sync + fmt::Debug + fmt::Display {
+where S: Send + Sync, E: Send + Sync + Error + 'static {
   let result = match framework_error {
     PoiseFrameworkError::Setup { .. } => unreachable!(),
     PoiseFrameworkError::EventHandler { .. } => unreachable!(),
