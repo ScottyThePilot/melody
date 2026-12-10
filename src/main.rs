@@ -13,7 +13,6 @@ extern crate ahash;
 extern crate chrono;
 extern crate cleverbot;
 extern crate cleverbot_logs;
-extern crate colored;
 extern crate const_random;
 extern crate feed_machine;
 extern crate float_ord;

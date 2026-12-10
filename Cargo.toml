@@ -10,7 +10,6 @@ ahash = { workspace = true }
 chrono = { workspace = true }
 cleverbot = { workspace = true }
 cleverbot-logs = { workspace = true }
-colored = { version = "3.1.1" }
 const-random = { version = "0.1.18" }
 feed-machine = { workspace = true }
 float-ord = { workspace = true }
@@ -107,8 +106,8 @@ melody-timer = { path = "./libs/melody-timer" }
 # git dependencies
 [workspace.dependencies.abyss]
 git = "https://github.com/ScottyThePilot/abyss"
-rev = "689dcf9a2d52f10b55e7efaac659b17333f2002b"
-features = ["chrono", "git", "log", "serde", "tokio"]
+rev = "bbb9476d4d6749b0f15ed95e08d2918fc30b8229"
+features = ["chrono", "colored", "git", "log", "serde", "tokio"]
 
 # poise & serenity
 [workspace.dependencies.poise]

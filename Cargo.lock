@@ -5,11 +5,12 @@ version = 4
 [[package]]
 name = "abyss"
 version = "0.1.0"
-source = "git+https://github.com/ScottyThePilot/abyss?rev=689dcf9a2d52f10b55e7efaac659b17333f2002b#689dcf9a2d52f10b55e7efaac659b17333f2002b"
+source = "git+https://github.com/ScottyThePilot/abyss?rev=bbb9476d4d6749b0f15ed95e08d2918fc30b8229#bbb9476d4d6749b0f15ed95e08d2918fc30b8229"
 dependencies = [
  "abyss-macros",
  "bytemuck",
  "chrono",
+ "colored",
  "dunce",
  "identity-hash",
  "log",
@@ -20,7 +21,7 @@ dependencies = [
 [[package]]
 name = "abyss-macros"
 version = "0.1.0"
-source = "git+https://github.com/ScottyThePilot/abyss?rev=689dcf9a2d52f10b55e7efaac659b17333f2002b#689dcf9a2d52f10b55e7efaac659b17333f2002b"
+source = "git+https://github.com/ScottyThePilot/abyss?rev=bbb9476d4d6749b0f15ed95e08d2918fc30b8229#bbb9476d4d6749b0f15ed95e08d2918fc30b8229"
 dependencies = [
  "chrono",
  "proc-macro2",
@@ -2337,7 +2338,6 @@ dependencies = [
  "chrono",
  "cleverbot",
  "cleverbot-logs",
- "colored",
  "const-random",
  "feed-machine",
  "float-ord",

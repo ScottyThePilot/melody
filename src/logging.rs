@@ -1,12 +1,11 @@
-use abyss::logging::{LevelsConfig, OutputExt, OutputMapError, FormatterCallback, Rich};
+use abyss::externs::colored::Color;
+use abyss::logging::{LevelsConfig, OutputExt, OutputMapError, Rich};
 use melody_readline::{OutputExternalPrinter, DefaultEditorPrompter};
 use melody_readline::rustyline::error::ReadlineError;
 use chrono::Local;
-use colored::{Color, Colorize};
 use melody_logger::{FileRecyclable, FileRecyclableOptions};
 use log::{LevelFilter, SetLoggerError};
 
-use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -72,21 +71,11 @@ pub fn setup<L>(editor_prompter: &mut DefaultEditorPrompter<L>) -> Result<(), Lo
     .with_level_for("melody_rss_feed", LevelFilter::Info)
     .with_child({
       Rich::<LogError>::new()
-        .with_format(move |callback, message, record| {
-          colorize(callback, LEVELS_CONFIG_COLORS[record.level()], *message)
-        })
+        .with_colors(LEVELS_CONFIG_COLORS)
         .with_child(OutputMapError::new(Mutex::new(external_printer), LogError::ReadlineError))
     })
     .with_child(OutputMapError::new(Mutex::new(file_recyclable), LogError::IoError))
     .apply()?;
 
   Ok(())
-}
-
-fn colorize<E>(callback: FormatterCallback<'_, E>, color: Color, message: fmt::Arguments) -> Result<(), E> {
-  if colored::control::SHOULD_COLORIZE.should_colorize() {
-    callback.finish(format_args!("{}", message.to_string().color(color)))
-  } else {
-    callback.finish(message)
-  }
 }
