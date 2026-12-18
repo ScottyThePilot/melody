@@ -87,7 +87,7 @@ tracing = { version = "0.1.44" }
 uord = { version = "0.2.0", features = ["serde"] }
 url = { version = "2.5", features = ["serde"] }
 
-# local library dependencies
+# local workspace library dependency shortcuts
 cleverbot = { path = "./libs/cleverbot" }
 cleverbot-logs = { path = "./libs/cleverbot-logs" }
 feed-machine = { path = "./libs/feed-machine" }
