@@ -1,3 +1,5 @@
+//! Utility framework for Melody that wraps [`poise`].
+
 #![warn(
   absolute_paths_not_starting_with_crate,
   redundant_imports,
@@ -72,6 +74,7 @@ macro_rules! get_features {
 
 macro_rules! builder_field {
   ($vis:vis $field:ident $function:ident(): $Type:ty) => (
+    #[doc = concat!("Specifies the value of the [`", stringify!($field), "`][Self::", stringify!($field), "] field.")]
     $vis fn $function(mut self, $field: $Type) -> Self {
       self.$field = $field;
       self
@@ -79,7 +82,9 @@ macro_rules! builder_field {
   );
 }
 
+/// A builder for [`MelodyFramework`], analogous to [`poise::framework::FrameworkBuilder`].
 pub struct MelodyFrameworkOptions<S, E> {
+  /// A reference to the bot's custom shared state.
   pub state: Arc<S>,
   /// User IDs which are allowed to use `owners_only`` commands.
   pub owners: HashSet<UserId>,
@@ -112,6 +117,8 @@ where
   S: Send + Sync + 'static,
   E: Send + Sync + Error + 'static,
 {
+  /// Create a new [`MelodyFrameworkOptions`], with only the mandatory components filled in,
+  /// and everything else with the default setting.
   pub fn new(state: Arc<S>, handler: Arc<dyn MelodyHandlerFull<S, E>>) -> Self {
     let allowed_mentions = CreateAllowedMentions::default()
       .all_users(true).replied_user(true);
@@ -136,6 +143,7 @@ where
   builder_field!(pub require_cache_for_guild_check with_require_cache_for_guild_check(): bool);
   builder_field!(pub initialize_owners with_initialize_owners(): bool);
 
+  /// Registers a [`MelodyFeature`] to be used by this bot.
   #[cfg(feature = "features")]
   pub fn with_feature<T: MelodyFeatureKey<S, E>>(mut self, feature: T::Value) -> Self
   where S: Send + Sync + 'static, E: Send + Sync + 'static {
@@ -143,6 +151,7 @@ where
     self
   }
 
+  /// Build this [`MelodyFrameworkOptions`] into a [`MelodyFramework`].
   pub fn build(self) -> MelodyFramework<S, E> {
     MelodyFramework::new(self)
   }
@@ -205,6 +214,11 @@ impl<S: fmt::Debug, E> fmt::Debug for MelodyFrameworkOptions<S, E> {
   }
 }
 
+/// This is a shim type, serving as the data value held by the inner [`poise::Framework`].
+///
+/// This value dereferences to `Arc<S>`, where `S` is the custom shared state.
+///
+/// It holds values that need to be shared around by the framework.
 pub struct MelodyFrameworkData<S, E> {
   state: Arc<S>,
   #[cfg(feature = "features")]
@@ -213,6 +227,7 @@ pub struct MelodyFrameworkData<S, E> {
 }
 
 impl<S, E> MelodyFrameworkData<S, E> {
+  /// Get the custom shared state, `S`, of this [`MelodyFrameworkData`].
   pub fn state(&self) -> &Arc<S> {
     &self.state
   }
@@ -264,7 +279,9 @@ impl<S: fmt::Debug, E> fmt::Debug for MelodyFrameworkData<S, E> {
   }
 }
 
+/// An alias to `poise::Command<MelodyFrameworkData<S, E>, E>` where `S` is the custom shared state.
 pub type MelodyCommand<S, E> = PoiseCommand<MelodyFrameworkData<S, E>, E>;
+/// An alias to `poise::Context<'a, MelodyFrameworkData<S, E>, E>` where `S` is the custom shared state.
 pub type MelodyContext<'a, S, E> = PoiseContext<'a, MelodyFrameworkData<S, E>, E>;
 
 #[derive(Debug)]
@@ -326,6 +343,7 @@ impl<'a, S, E> Clone for MelodyHandlerContext<'a, S, E> {
 type MelodyFrameworkInnerLock<S, E> = tokio::sync::OwnedRwLockReadGuard<MelodyFrameworkInner<S, E>>;
 type MelodyFrameworkInnerLockMapped<S, E, T> = tokio::sync::OwnedRwLockReadGuard<MelodyFrameworkInner<S, E>, T>;
 
+/// A obtained from a [`MelodyFramework`] that gives read access to the framework's list of [`MelodyCommand`]s.
 #[derive(Debug)]
 pub struct MelodyFrameworkCommandsGuard<S, E> {
   guard: MelodyFrameworkInnerLockMapped<S, E, Vec<MelodyCommand<S, E>>>
@@ -339,12 +357,16 @@ impl<S, E> Deref for MelodyFrameworkCommandsGuard<S, E> {
   }
 }
 
+/// The eponymous [`Framework`] itself. This struct behaves like an [`Arc`] and can be freely cloned.
+#[derive(Debug)]
 pub struct MelodyFramework<S, E> {
   inner: Arc<RwLock<MelodyFrameworkInner<S, E>>>
 }
 
 impl<S, E> MelodyFramework<S, E>
 where S: Send + Sync, E: Send + Sync {
+  /// Create a new [`MelodyFramework`] from a [`MelodyFrameworkOptions`].
+  /// This is equivalent to calling [`MelodyFrameworkOptions::build`].
   pub fn new(options: MelodyFrameworkOptions<S, E>) -> Self
   where S: 'static, E: Error + 'static {
     MelodyFramework { inner: Arc::new(RwLock::new(options.build_inner())) }
@@ -354,6 +376,7 @@ where S: Send + Sync, E: Send + Sync {
     self.inner.read_owned().await
   }
 
+  /// Obtains access to the inner [`poise::Framework`]'s [`poise::Command`] list.
   pub async fn read_commands_owned(self) -> MelodyFrameworkCommandsGuard<S, E> {
     MelodyFrameworkCommandsGuard {
       guard: tokio::sync::OwnedRwLockReadGuard::map(
@@ -379,12 +402,6 @@ where S: Send + Sync, E: Send + Sync {
 
   async fn dispatch(&self, ctx: Context, event: FullEvent) {
     self.inner.read().await.dispatch(ctx, event).await;
-  }
-}
-
-impl<S, E> fmt::Debug for MelodyFramework<S, E> {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("MelodyFramework").finish_non_exhaustive()
   }
 }
 
@@ -536,28 +553,40 @@ where S: Send + Sync, E: Send + Sync + Error + 'static {
   Ok(Some(result))
 }
 
+/// An error that can occur
 #[derive(Debug, Error)]
 pub enum MelodyFrameworkError<E> {
+  /// See [`poise::FrameworkError::Command`].
   #[error("failed to execute command: {0}")]
   Command(E),
+  /// See [`poise::FrameworkError::CommandPanic`].
   #[error("panicked encountered while executing a command (payload: {0:?})")]
   CommandPanic(Option<String>),
+  /// See [`poise::FrameworkError::ArgumentParse`].
   #[error("application command structure mismatch: {0}")]
   CommandStructureMismatch(&'static str),
+  /// See [`poise::FrameworkError::CommandStructureMismatch`].
   #[error("failed to parse argument {0:?}: {1}")]
   ArgumentParse(Option<String>, Box<dyn std::error::Error + Send + Sync + 'static>),
+  /// See [`poise::FrameworkError::CooldownHit`].
   #[error("refused to serve a command (user must wait {:.2} seconds)", .0.as_secs_f32())]
   CooldownHit(std::time::Duration),
+  /// See [`poise::FrameworkError::MissingBotPermissions`].
   #[error("refused to serve a command, bot missing required permissions")]
   MissingBotPermissions(Permissions),
+  /// See [`poise::FrameworkError::MissingUserPermissions`].
   #[error("refused to serve a command, user missing required permissions")]
   MissingUserPermissions(Option<Permissions>),
+  /// See [`poise::FrameworkError::NotAnOwner`].
   #[error("refused to serve a command, user is not a bot owner")]
   NotAnOwner,
+  /// See [`poise::FrameworkError::GuildOnly`].
   #[error("refused to serve a command, command may only be executed in guilds")]
   GuildOnly,
+  /// See [`poise::FrameworkError::DmOnly`].
   #[error("refused to serve a command, command may only be executed in dms")]
   DmOnly,
+  /// See [`poise::FrameworkError::NsfwOnly`].
   #[error("refused to serve a command, command may only be executed in nsfw channels")]
   NsfwOnly
 }
