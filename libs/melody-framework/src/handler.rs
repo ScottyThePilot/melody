@@ -1,3 +1,4 @@
+use educe::Educe;
 use poise::reply::CreateReply;
 use serenity::client::FullEvent;
 use serenity::gateway::ShardStageUpdateEvent;
@@ -6,13 +7,16 @@ use serenity::model::prelude::*;
 use tokio::sync::{Mutex, RwLock};
 
 use std::collections::HashMap;
-use std::fmt;
 use std::iter::once;
 
 
 
+#[derive(Educe)]
+#[educe(Debug(bound = false))]
 pub struct AdvancedHandler<S, E> {
+  #[educe(Debug(ignore))]
   pub primary_handler: Box<dyn MelodyHandlerFull<S, E>>,
+  #[educe(Debug(ignore))]
   pub secondary_handlers: Box<[Box<dyn MelodyHandler<S, E>>]>
 }
 
@@ -20,12 +24,6 @@ impl<S, E> AdvancedHandler<S, E> {
   pub fn iter_handlers(&self) -> impl Iterator<Item = &dyn MelodyHandler<S, E>> {
     once(&*self.primary_handler as &dyn MelodyHandler<S, E>)
       .chain(self.secondary_handlers.iter().map(|x| &**x))
-  }
-}
-
-impl<S, E> fmt::Debug for AdvancedHandler<S, E> {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("AdvancedHandler").finish_non_exhaustive()
   }
 }
 

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+educe = { workspace = true }
 indexmap = { workspace = true, optional = true }
 itertools = { workspace = true }
 thiserror = { workspace = true }

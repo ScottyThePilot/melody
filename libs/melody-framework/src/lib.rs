@@ -34,6 +34,7 @@ use crate::features::{MelodyFeature, MelodyFeatureKey, MelodyFeatureContainer};
 
 pub use poise::BoxFuture;
 
+use educe::Educe;
 use poise::reply::CreateReply;
 use poise::framework::Framework as PoiseFramework;
 use poise::structs::{
@@ -58,18 +59,13 @@ use std::error::Error;
 use std::fmt;
 use std::collections::HashSet;
 use std::ops::Deref;
-use std::sync::Arc;
+use std::sync::{Arc, Weak as ArcWeak};
 
 
 
-#[cfg(feature = "features")]
-macro_rules! get_features {
-  ($value:expr) => (&$value);
-}
-
-#[cfg(not(feature = "features"))]
-macro_rules! get_features {
-  ($value:expr) => (&format_args!(".."));
+#[inline]
+fn ignore<T>(_: &T, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+  f.write_str("...")
 }
 
 macro_rules! builder_field {
@@ -83,6 +79,8 @@ macro_rules! builder_field {
 }
 
 /// A builder for [`MelodyFramework`], analogous to [`poise::framework::FrameworkBuilder`].
+#[derive(Educe)]
+#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"))]
 pub struct MelodyFrameworkOptions<S, E> {
   /// A reference to the bot's custom shared state.
   pub state: Arc<S>,
@@ -94,6 +92,7 @@ pub struct MelodyFrameworkOptions<S, E> {
   /// List of commands in the framework.
   pub commands: Vec<MelodyCommand<S, E>>,
   /// Called on every Discord event. Can be used to react to non-command events, like message deletions or guild updates.
+  #[educe(Debug(method = "ignore"))]
   pub handler: Arc<dyn MelodyHandlerFull<S, E>>,
   /// Default set of allowed mentions to use for all responses.
   ///
@@ -198,31 +197,18 @@ where
   }
 }
 
-impl<S: fmt::Debug, E> fmt::Debug for MelodyFrameworkOptions<S, E> {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("MelodyFrameworkOptions")
-      .field("state", &self.state)
-      .field("owners", &self.owners)
-      .field("features", get_features!(self.features))
-      .field("commands", &self.commands)
-      .field("handler", &format_args!(".."))
-      .field("allowed_mentions", &self.allowed_mentions)
-      .field("manual_cooldowns", &self.manual_cooldowns)
-      .field("require_cache_for_guild_check", &self.require_cache_for_guild_check)
-      .field("initialize_owners", &self.initialize_owners)
-      .finish()
-  }
-}
-
 /// This is a shim type, serving as the data value held by the inner [`poise::Framework`].
 ///
 /// This value dereferences to `Arc<S>`, where `S` is the custom shared state.
 ///
 /// It holds values that need to be shared around by the framework.
+#[derive(Educe)]
+#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"), Clone(bound = false))]
 pub struct MelodyFrameworkData<S, E> {
   state: Arc<S>,
   #[cfg(feature = "features")]
   features: Arc<MelodyFeatureContainer<S, E>>,
+  #[educe(Debug(method = "ignore"))]
   handler: Arc<dyn MelodyHandlerFull<S, E>>
 }
 
@@ -250,17 +236,6 @@ impl<S, E> MelodyFrameworkData<S, E> {
   }
 }
 
-impl<S, E> Clone for MelodyFrameworkData<S, E> {
-  fn clone(&self) -> Self {
-    MelodyFrameworkData {
-      state: self.state.clone(),
-      #[cfg(feature = "features")]
-      features: self.features.clone(),
-      handler: self.handler.clone()
-    }
-  }
-}
-
 impl<S, E> Deref for MelodyFrameworkData<S, E> {
   type Target = Arc<S>;
 
@@ -269,22 +244,13 @@ impl<S, E> Deref for MelodyFrameworkData<S, E> {
   }
 }
 
-impl<S: fmt::Debug, E> fmt::Debug for MelodyFrameworkData<S, E> {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("MelodyFrameworkData")
-      .field("state", &self.state)
-      .field("features", get_features!(self.features))
-      .field("handler", &format_args!(".."))
-      .finish()
-  }
-}
-
 /// An alias to `poise::Command<MelodyFrameworkData<S, E>, E>` where `S` is the custom shared state.
 pub type MelodyCommand<S, E> = PoiseCommand<MelodyFrameworkData<S, E>, E>;
 /// An alias to `poise::Context<'a, MelodyFrameworkData<S, E>, E>` where `S` is the custom shared state.
 pub type MelodyContext<'a, S, E> = PoiseContext<'a, MelodyFrameworkData<S, E>, E>;
 
-#[derive(Debug)]
+#[derive(Educe)]
+#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"), Clone(bound = false))]
 pub struct MelodyHandlerContext<'a, S, E> {
   pub context: Context,
   pub state: Arc<S>,
@@ -327,24 +293,12 @@ impl<'a, S, E> AsRef<Http> for MelodyHandlerContext<'a, S, E> {
   }
 }
 
-impl<'a, S, E> Clone for MelodyHandlerContext<'a, S, E> {
-  fn clone(&self) -> Self {
-    MelodyHandlerContext {
-      context: self.context.clone(),
-      state: self.state.clone(),
-      #[cfg(feature = "features")]
-      features: self.features.clone(),
-      commands: self.commands,
-      shard_manager: self.shard_manager
-    }
-  }
-}
-
 type MelodyFrameworkInnerLock<S, E> = tokio::sync::OwnedRwLockReadGuard<MelodyFrameworkInner<S, E>>;
 type MelodyFrameworkInnerLockMapped<S, E, T> = tokio::sync::OwnedRwLockReadGuard<MelodyFrameworkInner<S, E>, T>;
 
 /// A obtained from a [`MelodyFramework`] that gives read access to the framework's list of [`MelodyCommand`]s.
-#[derive(Debug)]
+#[derive(Educe)]
+#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"))]
 pub struct MelodyFrameworkCommandsGuard<S, E> {
   guard: MelodyFrameworkInnerLockMapped<S, E, Vec<MelodyCommand<S, E>>>
 }
@@ -358,7 +312,8 @@ impl<S, E> Deref for MelodyFrameworkCommandsGuard<S, E> {
 }
 
 /// The eponymous [`Framework`] itself. This struct behaves like an [`Arc`] and can be freely cloned.
-#[derive(Debug)]
+#[derive(Educe)]
+#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"), Clone(bound = false))]
 pub struct MelodyFramework<S, E> {
   inner: Arc<RwLock<MelodyFrameworkInner<S, E>>>
 }
@@ -385,11 +340,9 @@ where S: Send + Sync, E: Send + Sync {
       )
     }
   }
-}
 
-impl<S, E> Clone for MelodyFramework<S, E> {
-  fn clone(&self) -> Self {
-    MelodyFramework { inner: Arc::clone(&self.inner) }
+  pub fn downgrade(&self) -> MelodyFrameworkWeak<S, E> {
+    MelodyFrameworkWeak { inner: Arc::downgrade(&self.inner) }
   }
 }
 
@@ -405,18 +358,30 @@ where S: Send + Sync, E: Send + Sync {
   }
 }
 
+/// A weak reference to a [`MelodyFramework`]. This struct behaves like a [`Weak`][ArcWeak] and can be freely cloned.
+#[derive(Educe)]
+#[educe(Debug(bound = false), Clone(bound = false))]
+pub struct MelodyFrameworkWeak<S, E> {
+  inner: ArcWeak<RwLock<MelodyFrameworkInner<S, E>>>
+}
+
+impl<S, E> MelodyFrameworkWeak<S, E>
+where S: Send + Sync, E: Send + Sync {
+  pub fn upgrade(&self) -> Option<MelodyFramework<S, E>> {
+    self.inner.upgrade().map(|inner| MelodyFramework { inner })
+  }
+}
+
+#[derive(Educe)]
+#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"))]
 struct MelodyFrameworkInner<S, E> {
   state: Arc<S>,
   #[cfg(feature = "features")]
   features: Arc<MelodyFeatureContainer<S, E>>,
+  #[educe(Debug(method = "ignore"))]
   handler: Arc<dyn MelodyHandler<S, E>>,
+  #[educe(Debug(method = "ignore"))]
   framework: PoiseFramework<MelodyFrameworkData<S, E>, E>
-}
-
-impl<S, E> fmt::Debug for MelodyFrameworkInner<S, E> {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("MelodyFrameworkInner").finish_non_exhaustive()
-  }
 }
 
 #[serenity::async_trait]

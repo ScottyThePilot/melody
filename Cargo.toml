@@ -67,6 +67,7 @@ members = [
 ahash = { version = "0.8", features = ["serde"] }
 async-trait = { version = "0.1" }
 chrono = { version = "0.4", features = ["serde"] }
+educe = { version = "0.8.2" }
 float-ord = { version = "0.3.2" }
 fs-err = { version = "3" }
 futures = { version = "0.3.34" }

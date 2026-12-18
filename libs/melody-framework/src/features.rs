@@ -1,5 +1,6 @@
 use crate::handler::MelodyHandler;
 
+use educe::Educe;
 use indexmap::IndexMap;
 
 use std::any::{Any, TypeId};
@@ -46,6 +47,8 @@ where S: Send + Sync + 'static, E: Send + Sync + 'static {
 
 
 
+#[derive(Educe)]
+#[educe(Debug(bound = false))]
 pub struct MelodyFeatureContainer<S, E> {
   map: IndexMap<TypeId, Box<dyn MelodyFeature<S, E>>>
 }
@@ -107,13 +110,5 @@ where S: Send + Sync, E: Send + Sync {
 
   pub fn into_values(self) -> impl Iterator<Item = Box<dyn MelodyFeature<S, E>>> {
     self.map.into_values()
-  }
-}
-
-impl<S, E> fmt::Debug for MelodyFeatureContainer<S, E> {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("MelodyFeatureContainer")
-      .field("map", &self.map)
-      .finish()
   }
 }
