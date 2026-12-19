@@ -5,7 +5,7 @@ use futures::future::BoxFuture;
 use log::Level;
 use melody_readline::LineHandlerInput;
 use melody_readline::rustyline::error::ReadlineError;
-use melody_commander::{Command, Commands, Parsed, resolve_args};
+use melody_commander::{Command, Commands, CommandHelp, Parsed, resolve_args};
 use serenity::model::id::GuildId;
 use tokio::sync::mpsc::UnboundedReceiver as AsyncUnboundedReceiver;
 
@@ -162,12 +162,6 @@ const COMMANDS: Commands<CommandFunction, CommandHelp> = &[
     target: command_update_yt_dlp(update_to: Option<String>)
   }
 ];
-
-#[derive(Debug, Clone, Copy)]
-pub struct CommandHelp {
-  pub description: &'static str,
-  pub usage: &'static str
-}
 
 #[derive(Debug, Clone)]
 pub struct InputAgent {

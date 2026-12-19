@@ -2,8 +2,25 @@
 extern crate thiserror;
 
 use std::collections::VecDeque;
+use std::fmt;
 use std::str::FromStr;
 use std::any::type_name;
+
+
+
+#[derive(Debug, Clone, Copy)]
+pub struct CommandHelp {
+  pub description: &'static str,
+  pub usage: &'static str
+}
+
+impl fmt::Display for CommandHelp {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    writeln!(f, "\t- Description: {}", self.description)?;
+    writeln!(f, "\t- Usage: {}", self.usage)?;
+    Ok(())
+  }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct Command<T: 'static, H: 'static> {
@@ -30,6 +47,18 @@ impl<T: 'static, H: 'static> Command<T, H> {
   }
 }
 
+impl<T, H: fmt::Display> fmt::Display for Command<T, H> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    writeln!(f, "Command {}", self.name)?;
+    writeln!(f, "{}", self.help)?;
+    if let Some(subcommands) = self.subcommands() {
+      writeln!(f, "\t- Subcommands: {:?}", command_names(subcommands))?;
+    };
+
+    Ok(())
+  }
+}
+
 pub type Commands<T, H> = &'static [Command<T, H>];
 
 #[derive(Debug, Clone, Copy)]
@@ -43,7 +72,7 @@ pub enum CommandBody<T: 'static, H: 'static> {
 }
 
 #[derive(Debug, Clone)]
-pub struct CommandOutput<T: 'static, H: 'static> {
+pub struct CommandFound<T: 'static, H: 'static> {
   pub target: &'static T,
   pub help: &'static H,
   pub remaining_args: Box<[String]>
@@ -73,12 +102,12 @@ pub enum CommandError {
 
 type GenericError = Box<dyn std::error::Error + Send + Sync + 'static>;
 
-pub fn apply<T: 'static, H: 'static>(input: &str, commands: Commands<T, H>) -> Result<CommandOutput<T, H>, CommandError> {
+pub fn apply<T: 'static, H: 'static>(input: &str, commands: Commands<T, H>) -> Result<CommandFound<T, H>, CommandError> {
   split_args(input).and_then(|args| {
     let mut args = VecDeque::from(args);
     let (target, help) = find_target_args(&mut args, commands)?;
     let remaining_args = Vec::from(args).into_boxed_slice();
-    Ok(CommandOutput { target, help, remaining_args })
+    Ok(CommandFound { target, help, remaining_args })
   })
 }
 
@@ -180,7 +209,7 @@ fn find_target_args<T: 'static, H: 'static>(
   }
 }
 
-fn command_names<T, H>(commands: Commands<T, H>) -> Vec<&'static str> {
+pub fn command_names<T, H>(commands: Commands<T, H>) -> Vec<&'static str> {
   commands.iter().map(|command| command.name).collect()
 }
 
