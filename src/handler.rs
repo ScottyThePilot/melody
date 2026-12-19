@@ -26,7 +26,7 @@ use std::time::Duration;
 
 pub type MelodyCommand = melody_framework::MelodyCommand<State, MelodyError>;
 pub type MelodyContext<'a> = melody_framework::MelodyContext<'a, State, MelodyError>;
-pub type MelodyFramework = melody_framework::MelodyFramework<State, MelodyError>;
+pub type MelodyFramework = melody_framework::MelodyFrameworkRef<State, MelodyError>;
 pub type MelodyFrameworkError = melody_framework::MelodyFrameworkError<MelodyError>;
 pub type MelodyFrameworkOptions = melody_framework::MelodyFrameworkOptions<State, MelodyError>;
 pub type MelodyHandlerContext<'a> = melody_framework::MelodyHandlerContext<'a, State, MelodyError>;
@@ -54,7 +54,7 @@ pub async fn launch(editor_receiver: AsyncUnboundedReceiver<LineHandlerInput>) -
   let handler = Arc::new(Handler { setup_done: Flag::new(false) });
   let framework = MelodyFrameworkOptions::new(state.clone(), handler)
     .with_commands(crate::commands::create_commands_list(&state))
-    .build();
+    .build_ref();
 
   let mut client = Client::builder(&token, intents)
     .framework(framework.clone())

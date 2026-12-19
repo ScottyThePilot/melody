@@ -16,6 +16,7 @@ pub mod commands;
 #[cfg(feature = "features")]
 pub mod features;
 pub mod handler;
+mod misc;
 
 pub extern crate poise;
 pub extern crate serenity;
@@ -31,6 +32,7 @@ extern crate tracing;
 use crate::handler::{MelodyHandler, MelodyHandlerFull};
 #[cfg(feature = "features")]
 use crate::features::{MelodyFeature, MelodyFeatureKey, MelodyFeatureContainer};
+pub use crate::misc::{FrameworkRef, FrameworkRefReadGuard, FrameworkRefWriteGuard, FrameworkRefWeak};
 
 pub use poise::BoxFuture;
 
@@ -53,13 +55,12 @@ use serenity::http::{CacheHttp, Http};
 use serenity::client::{Client, Context, FullEvent};
 use serenity::framework::Framework;
 use thiserror::Error;
-use tokio::sync::RwLock;
 
 use std::error::Error;
 use std::fmt;
 use std::collections::HashSet;
 use std::ops::Deref;
-use std::sync::{Arc, Weak as ArcWeak};
+use std::sync::Arc;
 
 
 
@@ -150,12 +151,13 @@ where
     self
   }
 
-  /// Build this [`MelodyFrameworkOptions`] into a [`MelodyFramework`].
-  pub fn build(self) -> MelodyFramework<S, E> {
-    MelodyFramework::new(self)
+  /// Build this [`MelodyFrameworkOptions`] into a [`MelodyFrameworkRef`].
+  pub fn build_ref(self) -> MelodyFrameworkRef<S, E> {
+    self.build().into_ref()
   }
 
-  fn build_inner(self) -> MelodyFrameworkInner<S, E> {
+  /// Build this [`MelodyFrameworkOptions`] into a [`MelodyFramework`].
+  pub fn build(self) -> MelodyFramework<S, E> {
     #[cfg(feature = "features")]
     let features = Arc::new(self.features);
 
@@ -187,7 +189,7 @@ where
       .initialize_owners(self.initialize_owners)
       .build();
 
-    MelodyFrameworkInner {
+    MelodyFramework {
       state: self.state,
       #[cfg(feature = "features")]
       features: features.clone(),
@@ -293,88 +295,13 @@ impl<'a, S, E> AsRef<Http> for MelodyHandlerContext<'a, S, E> {
   }
 }
 
-type MelodyFrameworkInnerLock<S, E> = tokio::sync::OwnedRwLockReadGuard<MelodyFrameworkInner<S, E>>;
-type MelodyFrameworkInnerLockMapped<S, E, T> = tokio::sync::OwnedRwLockReadGuard<MelodyFrameworkInner<S, E>, T>;
+pub type MelodyFrameworkRef<S, E> = FrameworkRef<MelodyFramework<S, E>>;
+pub type MelodyFrameworkRefWeak<S, E> = FrameworkRefWeak<MelodyFramework<S, E>>;
 
-/// A obtained from a [`MelodyFramework`] that gives read access to the framework's list of [`MelodyCommand`]s.
+/// The eponymous [`Framework`]. This struct behaves like an [`Arc`] and can be freely cloned.
 #[derive(Educe)]
 #[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"))]
-pub struct MelodyFrameworkCommandsGuard<S, E> {
-  guard: MelodyFrameworkInnerLockMapped<S, E, Vec<MelodyCommand<S, E>>>
-}
-
-impl<S, E> Deref for MelodyFrameworkCommandsGuard<S, E> {
-  type Target = Vec<MelodyCommand<S, E>>;
-
-  fn deref(&self) -> &Self::Target {
-    &*self.guard
-  }
-}
-
-/// The eponymous [`Framework`] itself. This struct behaves like an [`Arc`] and can be freely cloned.
-#[derive(Educe)]
-#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"), Clone(bound = false))]
 pub struct MelodyFramework<S, E> {
-  inner: Arc<RwLock<MelodyFrameworkInner<S, E>>>
-}
-
-impl<S, E> MelodyFramework<S, E>
-where S: Send + Sync, E: Send + Sync {
-  /// Create a new [`MelodyFramework`] from a [`MelodyFrameworkOptions`].
-  /// This is equivalent to calling [`MelodyFrameworkOptions::build`].
-  pub fn new(options: MelodyFrameworkOptions<S, E>) -> Self
-  where S: 'static, E: Error + 'static {
-    MelodyFramework { inner: Arc::new(RwLock::new(options.build_inner())) }
-  }
-
-  async fn read_inner_owned(self) -> MelodyFrameworkInnerLock<S, E> {
-    self.inner.read_owned().await
-  }
-
-  /// Obtains access to the inner [`poise::Framework`]'s [`poise::Command`] list.
-  pub async fn read_commands_owned(self) -> MelodyFrameworkCommandsGuard<S, E> {
-    MelodyFrameworkCommandsGuard {
-      guard: tokio::sync::OwnedRwLockReadGuard::map(
-        self.read_inner_owned().await,
-        |inner| &inner.framework.options().commands
-      )
-    }
-  }
-
-  pub fn downgrade(&self) -> MelodyFrameworkWeak<S, E> {
-    MelodyFrameworkWeak { inner: Arc::downgrade(&self.inner) }
-  }
-}
-
-#[serenity::async_trait]
-impl<S, E> Framework for MelodyFramework<S, E>
-where S: Send + Sync, E: Send + Sync {
-  async fn init(&mut self, client: &Client) {
-    self.inner.write().await.init(client).await;
-  }
-
-  async fn dispatch(&self, ctx: Context, event: FullEvent) {
-    self.inner.read().await.dispatch(ctx, event).await;
-  }
-}
-
-/// A weak reference to a [`MelodyFramework`]. This struct behaves like a [`Weak`][ArcWeak] and can be freely cloned.
-#[derive(Educe)]
-#[educe(Debug(bound = false), Clone(bound = false))]
-pub struct MelodyFrameworkWeak<S, E> {
-  inner: ArcWeak<RwLock<MelodyFrameworkInner<S, E>>>
-}
-
-impl<S, E> MelodyFrameworkWeak<S, E>
-where S: Send + Sync, E: Send + Sync {
-  pub fn upgrade(&self) -> Option<MelodyFramework<S, E>> {
-    self.inner.upgrade().map(|inner| MelodyFramework { inner })
-  }
-}
-
-#[derive(Educe)]
-#[educe(Debug(bound = "S: fmt::Debug, E: fmt::Debug"))]
-struct MelodyFrameworkInner<S, E> {
   state: Arc<S>,
   #[cfg(feature = "features")]
   features: Arc<MelodyFeatureContainer<S, E>>,
@@ -384,8 +311,75 @@ struct MelodyFrameworkInner<S, E> {
   framework: PoiseFramework<MelodyFrameworkData<S, E>, E>
 }
 
+impl<S, E> MelodyFramework<S, E>
+where S: Send + Sync, E: Send + Sync {
+  /// Create a new [`MelodyFramework`] from a [`MelodyFrameworkOptions`].
+  /// This is equivalent to calling [`MelodyFrameworkOptions::build`].
+  pub fn new(options: MelodyFrameworkOptions<S, E>) -> Self
+  where S: 'static, E: Error + 'static {
+    options.build()
+  }
+
+  pub async fn register_guild_commands<CH>(&self, cache_http: &CH, guild_id: GuildId, categories: HashSet<String>) -> Result<(), SerenityError>
+  where CH: AsRef<Http> + AsRef<Cache> {
+    crate::commands::register_guild_commands(cache_http, self.commands(), guild_id, categories).await
+  }
+
+  pub async fn register_commands<CH>(&self, cache_http: &CH, guilds: impl IntoIterator<Item = (GuildId, HashSet<String>)>) -> Result<(), SerenityError>
+  where CH: AsRef<Http> + AsRef<Cache> {
+    crate::commands::register_commands(cache_http, self.commands(), guilds).await
+  }
+}
+
+impl<S, E> MelodyFramework<S, E> {
+  pub fn into_ref(self) -> MelodyFrameworkRef<S, E> {
+    FrameworkRef::new(self)
+  }
+
+  pub fn state(&self) -> &Arc<S> {
+    &self.state
+  }
+
+  #[cfg(feature = "features")]
+  pub fn features(&self) -> &Arc<MelodyFeatureContainer<S, E>> {
+    &self.features
+  }
+
+  pub fn handler(&self) -> &Arc<dyn MelodyHandler<S, E>> {
+    &self.handler
+  }
+
+  pub fn commands(&self) -> &Vec<MelodyCommand<S, E>> {
+    &self.framework.options().commands
+  }
+
+  pub fn allowed_mentions(&self) -> &Option<CreateAllowedMentions> {
+    &self.framework.options().allowed_mentions
+  }
+
+  pub fn manual_cooldowns(&self) -> bool {
+    self.framework.options().manual_cooldowns
+  }
+
+  pub fn require_cache_for_guild_check(&self) -> bool {
+    self.framework.options().require_cache_for_guild_check
+  }
+
+  pub fn owners(&self) -> &HashSet<UserId> {
+    &self.framework.options().owners
+  }
+
+  pub fn initialize_owners(&self) -> bool {
+    self.framework.options().initialize_owners
+  }
+
+  pub fn shard_manager(&self) -> &Arc<ShardManager> {
+    self.framework.shard_manager()
+  }
+}
+
 #[serenity::async_trait]
-impl<S, E> Framework for MelodyFrameworkInner<S, E>
+impl<S, E> Framework for MelodyFramework<S, E>
 where S: Send + Sync, E: Send + Sync {
   async fn init(&mut self, client: &Client) {
     self.framework.init(client).await;

@@ -206,8 +206,8 @@ impl InputAgent {
   async fn get_allowed_plugins(&mut self) -> &HashSet<String> {
     get_or_insert_with_async(&mut self.allowed_plugins, async || {
       use crate::data::MelodyFrameworkKey;
-      let commands = self.core.get::<MelodyFrameworkKey>().await.read_commands_owned().await;
-      let allowed_plugins = commands.iter()
+      let framework_guard = self.core.get::<MelodyFrameworkKey>().await.read().await;
+      let allowed_plugins = framework_guard.commands().iter()
         .filter_map(|command| command.category.as_deref())
         .chain(crate::commands::HARDCODED_PLUGINS.into_iter().copied())
         .map(str::to_owned)
@@ -377,16 +377,18 @@ impl InputAgent {
 
   async fn plugins_modify(&self, guild_id: GuildId, operation: impl FnOnce(&mut HashSet<String>)) -> MelodyResult {
     use crate::data::MelodyFrameworkKey;
-    let commands = self.core.get::<MelodyFrameworkKey>().await.read_commands_owned().await;
-    melody_framework::commands::register_guild_commands(&self.core, &commands, guild_id, {
-      self.core.operate_persist_commit(async |persist| {
-        let guild_plugins = persist.get_guild_plugins_mut(guild_id);
-        operation(guild_plugins);
-        Ok(guild_plugins.clone())
-      }).await?
-    })
-      .await.context("failed to register commands")
-      .map_err(From::from)
+
+    let categories = self.core.operate_persist_commit(async |persist| {
+      let guild_plugins = persist.get_guild_plugins_mut(guild_id);
+      operation(guild_plugins);
+      Ok(guild_plugins.clone())
+    }).await?;
+
+    self.core.get::<MelodyFrameworkKey>().await.read().await
+      .register_guild_commands(&self.core, guild_id, categories)
+      .await.context("failed to register commands")?;
+
+    Ok(())
   }
 }
 

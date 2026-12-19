@@ -60,7 +60,7 @@ async fn help(
     .and_then(|member| member.permissions(&ctx).ok())
     .unwrap_or(Permissions::all());
 
-  let commands = core.get::<MelodyFrameworkKey>().await.read_commands_owned().await;
+  let framework_guard = core.get::<MelodyFrameworkKey>().await.read().await;
 
   let categories = if let Some(guild_id) = ctx.guild_id() {
     core.operate_persist(async |persist| persist.get_guild_plugins(guild_id)).await
@@ -81,7 +81,7 @@ async fn help(
   };
 
   let reply = build_help_reply(
-    argument.as_deref(), &commands, &categories, permissions,
+    argument.as_deref(), framework_guard.commands(), &categories, permissions,
     locale, help_localization, embed_color
   ).expect("unable to create help message");
 
