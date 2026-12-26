@@ -4,7 +4,7 @@ mod config;
 mod persist;
 
 use crate::prelude::*;
-use crate::features::cleverbot::{CleverBotLoggerWrapper, CleverBotWrapper};
+use crate::features::cleverbot::{CleverBotWrapper};
 use crate::features::feed::FeedManager;
 use crate::features::message_chains::{MessageChains, MessageChainsWrapper};
 use crate::features::music_player::MusicPlayer;
@@ -53,7 +53,6 @@ pub struct State {
   pub persist_guilds: PersistGuildsWrapper,
   pub activities: ActivitiesContainer,
   pub cleverbot: CleverBotWrapper,
-  pub cleverbot_logger: CleverBotLoggerWrapper,
   pub feed: OnceLock<FeedManager>,
   pub message_chains: MessageChainsWrapper,
   pub music_player: Option<Arc<MusicPlayer>>,
@@ -80,8 +79,6 @@ impl State {
       .await.context("failed to commit persist-guild state for build id")?;
 
     let cleverbot = CleverBotWrapper::new(cleverbot_delay);
-    let cleverbot_logger = CleverBotLoggerWrapper::create()
-      .await.context("failed to create cleverbot logger")?;
 
     let feed = OnceLock::new();
 
@@ -102,7 +99,6 @@ impl State {
       persist_guilds,
       activities,
       cleverbot,
-      cleverbot_logger,
       feed,
       message_chains,
       music_player,

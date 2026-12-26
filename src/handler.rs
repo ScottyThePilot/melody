@@ -175,8 +175,6 @@ impl MelodyHandler<State, MelodyError> for Handler {
           info!("Recieved reply from cleverbot: {reply:?}");
           let reply = crate::utils::message_content_human_readable(&core, &reply);
           crate::features::cleverbot::send_reply(&core, &message, &reply).await.log_error();
-          core.state.cleverbot_logger.clone()
-            .log(message.channel_id, content, reply).await.log_error();
         },
         Err(error) => {
           error!("Unable to get reply from cleverbot: {error}");

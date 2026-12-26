@@ -9,7 +9,6 @@ abyss = { workspace = true }
 ahash = { workspace = true }
 chrono = { workspace = true }
 cleverbot = { workspace = true }
-cleverbot-logs = { workspace = true }
 const-random = { version = "0.1.18" }
 feed-machine = { workspace = true }
 float-ord = { workspace = true }
@@ -47,7 +46,6 @@ url = { workspace = true }
 resolver = "3"
 members = [
   "libs/cleverbot",
-  "libs/cleverbot-logs",
   "libs/feed-machine",
   "libs/melody-chess",
   "libs/melody-commander",
@@ -90,7 +88,6 @@ url = { version = "2.5", features = ["serde"] }
 
 # local workspace library dependency shortcuts
 cleverbot = { path = "./libs/cleverbot" }
-cleverbot-logs = { path = "./libs/cleverbot-logs" }
 feed-machine = { path = "./libs/feed-machine" }
 melody-chess = { path = "./libs/melody-chess" }
 melody-commander = { path = "./libs/melody-commander" }

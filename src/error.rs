@@ -66,9 +66,7 @@ pub enum MelodyFileError {
   #[error(transparent)]
   Json(#[from] singlefile::Error<singlefile_formats::data::json_serde::JsonError>),
   #[error(transparent)]
-  Cbor(#[from] singlefile::Error<singlefile_formats::data::cbor_serde::CborError>),
-  #[error(transparent)]
-  CleverBotLog(#[from] cleverbot_logs::Error)
+  Cbor(#[from] singlefile::Error<singlefile_formats::data::cbor_serde::CborError>)
 }
 
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

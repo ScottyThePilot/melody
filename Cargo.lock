@@ -406,18 +406,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cleverbot-logs"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "chrono",
- "ciborium",
- "fs-err",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "clipboard-win"
 version = "5.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2369,7 +2357,6 @@ dependencies = [
  "ahash",
  "chrono",
  "cleverbot",
- "cleverbot-logs",
  "const-random",
  "feed-machine",
  "float-ord",
