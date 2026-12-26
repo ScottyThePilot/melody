@@ -246,10 +246,10 @@ pub mod convert {
   conversion!(pub fn kb = |value| value * 1000);
   conversion!(pub fn mb = |value| kb(value) * 1000);
   conversion!(pub fn gb = |value| mb(value) * 1000);
-  conversion!(pub fn pb = |value| gb(value) * 1000);
+  conversion!(pub fn tb = |value| gb(value) * 1000);
 
   conversion!(pub fn kib = |value| value * 1024);
   conversion!(pub fn mib = |value| kib(value) * 1024);
   conversion!(pub fn gib = |value| mib(value) * 1024);
-  conversion!(pub fn pib = |value| gib(value) * 1024);
+  conversion!(pub fn tib = |value| gib(value) * 1024);
 }
